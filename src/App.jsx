@@ -3,6 +3,9 @@ import GameCanvas from './components/GameCanvas.jsx';
 import { FORMULATION_SKINS, PEG_OPTIONS } from './game/skins.js';
 import './App.css';
 
+const BASE_URL = import.meta.env.BASE_URL || '/';
+const JARVIS_AVATAR_SRC = `${BASE_URL.endsWith('/') ? BASE_URL : `${BASE_URL}/`}assets/jarvis-face.png`;
+
 const INITIAL_HUD = {
   mode: 'ready',
   outcomeType: null,
@@ -10,9 +13,18 @@ const INITIAL_HUD = {
   controlMode: 'cube',
   progress: 0,
   bestProgress: 0,
+  score: 0,
+  bestScore: 0,
+  combo: 0,
+  maxCombo: 0,
+  orbsCollected: 0,
+  totalWins: 0,
   attempt: 1,
   stageName: 'FAST FLOW',
   stageRange: 'STAGE 1',
+  checkpointsEnabled: false,
+  checkpointStageIdx: 0,
+  isPortrait: false,
   reverseActive: false,
   shieldRemaining: 0,
   skinId: 'mc3',
@@ -87,6 +99,7 @@ export default function App() {
 
   const selectSkin = (skinId) => engineRef.current?.setSkin(skinId);
   const selectPeg = (pegId) => engineRef.current?.setPeg(pegId);
+  const selectCheckpoints = (enabled) => engineRef.current?.setCheckpointsEnabled(enabled);
 
   const handleLaunch = () => {
     engineRef.current?.pressJump();
@@ -107,21 +120,22 @@ export default function App() {
   };
 
   const outcomeInfo = OUTCOME_COPY[hud.outcomeType] || OUTCOME_COPY.cleared;
+  const comboMult = Math.min(5, 1 + Math.floor(Math.max(0, hud.combo - 1) / 3));
 
   return (
     <main className="app-shell">
       <div className="viewport-frame">
         <GameCanvas engineRef={engineRef} onHudUpdate={handleHudUpdate} />
 
-        {/* Clean Top HUD Bar */}
+        {/* Responsive Top HUD Bar */}
         <header className="hud-top">
           <div className="hud-left">
-            <span className="hud-tag">JARVIS: LNP DASH</span>
+            <span className="hud-tag">JARVIS</span>
             <span className="stage-pill">
               {hud.stageRange} · {hud.stageName}
             </span>
             {hud.shieldRemaining > 0 && (
-              <span className="shield-pill">SHIELD ACTIVE</span>
+              <span className="shield-pill">SHIELD</span>
             )}
             {hud.reverseActive && (
               <span className="reverse-pill">HEADWIND</span>
@@ -139,7 +153,15 @@ export default function App() {
           </div>
 
           <div className="hud-right">
-            <span className="try-pill">Try #{hud.attempt}</span>
+            {hud.mode === 'playing' && (
+              <span className="score-pill">
+                {hud.score.toLocaleString()}
+                {hud.combo >= 2 && (
+                  <em className="combo-chip">x{comboMult}</em>
+                )}
+              </span>
+            )}
+            <span className="try-pill">#{hud.attempt}</span>
             <button
               type="button"
               className="mute-btn"
@@ -152,16 +174,32 @@ export default function App() {
           </div>
         </header>
 
-        {/* Clean Start Screen */}
+        {/* Clean Responsive Start Screen */}
         {hud.mode === 'ready' && (
           <section className="overlay">
             <div className="overlay-card start-card">
               <div className="start-header">
-                <p className="eyebrow">DODGE · BOUNCE · GLIDE</p>
-                <h1 className="title">JARVIS: LNP DASH</h1>
+                <div className="start-brand-row">
+                  <div className={`jarvis-avatar ${hud.skinId === 'dogim4' ? 'hard' : ''}`}>
+                    <img src={JARVIS_AVATAR_SRC} alt="Jarvis runner" />
+                  </div>
+                  <div className="start-title-col">
+                    <p className="eyebrow">DODGE · COLLECT · GLIDE</p>
+                    <h1 className="title">JARVIS: LNP DASH</h1>
+                  </div>
+                </div>
                 <p className="subtitle">
-                  Escape the muscle tissue and reach the glowing blue lymph vessel!
+                  Escape the muscle tissue, grab golden sparks, and reach the glowing lymph vessel!
                 </p>
+                {(hud.bestProgress > 0 || hud.bestScore > 0) && (
+                  <div className="record-strip">
+                    <span>BEST <strong>{hud.bestProgress}%</strong></span>
+                    <span>HIGH SCORE <strong>{hud.bestScore.toLocaleString()}</strong></span>
+                    {hud.totalWins > 0 && (
+                      <span>WINS <strong>{hud.totalWins}</strong></span>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div className="picker-group">
@@ -189,20 +227,44 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="picker-group">
-                <span className="picker-label">SIZE</span>
-                <div className="toggle-pair">
-                  {Object.values(PEG_OPTIONS).map((peg) => (
+              <div className="picker-row">
+                <div className="picker-group">
+                  <span className="picker-label">SIZE</span>
+                  <div className="toggle-pair">
+                    {Object.values(PEG_OPTIONS).map((peg) => (
+                      <button
+                        key={peg.id}
+                        type="button"
+                        className={`toggle-btn ${hud.pegId === peg.id ? 'active' : ''}`}
+                        onClick={() => selectPeg(peg.id)}
+                        title={peg.note}
+                      >
+                        {peg.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="picker-group">
+                  <span className="picker-label">MODE</span>
+                  <div className="toggle-pair">
                     <button
-                      key={peg.id}
                       type="button"
-                      className={`toggle-btn ${hud.pegId === peg.id ? 'active' : ''}`}
-                      onClick={() => selectPeg(peg.id)}
-                      title={peg.note}
+                      className={`toggle-btn ${!hud.checkpointsEnabled ? 'active' : ''}`}
+                      onClick={() => selectCheckpoints(false)}
+                      title="Full 0% to 100% run"
                     >
-                      {peg.name}
+                      Classic
                     </button>
-                  ))}
+                    <button
+                      type="button"
+                      className={`toggle-btn ${hud.checkpointsEnabled ? 'active' : ''}`}
+                      onClick={() => selectCheckpoints(true)}
+                      title="Auto-save at each stage"
+                    >
+                      Checkpoints
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -210,10 +272,13 @@ export default function App() {
                 {hud.assetsReady ? 'PLAY' : 'LOADING…'}
               </button>
 
-              <div className="hints">
-                <span><kbd>Space</kbd>/<kbd>↑</kbd>/<kbd>W</kbd>/Click: Jump (Hold to Fly in Stage 4)</span>
+              <div className="hints hints-desktop">
+                <span><kbd>Space</kbd>/<kbd>↑</kbd>/<kbd>W</kbd>/Click: Jump (Hold to Fly)</span>
                 <span><kbd>R</kbd> Retry</span>
                 <span><kbd>M</kbd> Mute</span>
+              </div>
+              <div className="hints hints-touch">
+                <span>TAP TO JUMP · HOLD TO HOP OR FLY IN STAGE 4</span>
               </div>
             </div>
           </section>
@@ -228,7 +293,8 @@ export default function App() {
               <div className="stat-row">
                 <span>REACHED <strong>{hud.progress}%</strong></span>
                 <span>BEST <strong>{hud.bestProgress}%</strong></span>
-                <span>RUNNER <strong>{hud.skinName}</strong></span>
+                <span>SCORE <strong>{hud.score.toLocaleString()}</strong></span>
+                <span>SPARKS <strong>{hud.orbsCollected}</strong></span>
               </div>
               <div className="outcome-actions">
                 <button
@@ -236,12 +302,15 @@ export default function App() {
                   className={`primary-btn tone-btn-${outcomeInfo.tone}`}
                   onClick={() => handleRetry(false)}
                 >
-                  TRY AGAIN (R / TAP)
+                  {hud.checkpointsEnabled && hud.checkpointStageIdx > 0
+                    ? `RETRY STAGE ${hud.checkpointStageIdx + 1}`
+                    : 'TRY AGAIN'}
                 </button>
                 <button type="button" className="ghost-btn" onClick={handleReturnMenu}>
                   MENU
                 </button>
               </div>
+              <p className="tap-retry-hint">Tap anywhere or press R to jump right back in</p>
             </div>
           </section>
         )}
@@ -251,12 +320,13 @@ export default function App() {
           <section className="overlay">
             <div className="overlay-card outcome-card tone-win">
               <p className="status-label tone-win">
-                {hud.hitGoalId === 'center' ? 'MAIN GOAL RING' : 'SIDE SAVE RING'}
+                {hud.hitGoalId === 'center' ? 'MAIN GOAL RING · +1500' : 'SIDE SAVE RING · +1000'}
               </p>
               <h2 className="outcome-title">{OUTCOME_COPY.lymph.title}</h2>
               <div className="stat-row">
-                <span>RUNNER <strong>{hud.skinName}</strong></span>
-                <span>SIZE <strong>{hud.pegName}</strong></span>
+                <span>SCORE <strong>{hud.score.toLocaleString()}</strong></span>
+                <span>SPARKS <strong>{hud.orbsCollected}</strong></span>
+                <span>MAX COMBO <strong>{hud.maxCombo}</strong></span>
                 <span>TRIES <strong>{hud.attempt}</strong></span>
               </div>
               <div className="outcome-actions">
@@ -264,7 +334,7 @@ export default function App() {
                   PLAY AGAIN
                 </button>
                 <button type="button" className="ghost-btn" onClick={handleReturnMenu}>
-                  CHANGE RUNNER
+                  MENU
                 </button>
               </div>
             </div>
@@ -277,7 +347,7 @@ export default function App() {
             <span>
               {hud.controlMode === 'ship'
                 ? 'HOLD TO FLY UP · RELEASE TO DROP'
-                : 'HOLD SPACE / TAP TO JUMP · TAP BUBBLES IN MID-AIR'}
+                : 'TAP / HOLD TO JUMP · TAP BUBBLES IN MID-AIR'}
             </span>
             <span>BEST {hud.bestProgress}%</span>
           </footer>

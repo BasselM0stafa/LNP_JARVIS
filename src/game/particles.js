@@ -13,6 +13,7 @@ export class ParticleSystem {
     this.trail = [];
     this.particles = [];
     this.rings = [];
+    this.popups = [];
     this.trailTimer = 0;
   }
 
@@ -20,7 +21,21 @@ export class ParticleSystem {
     this.trail.length = 0;
     this.particles.length = 0;
     this.rings.length = 0;
+    this.popups.length = 0;
     this.trailTimer = 0;
+  }
+
+  spawnPopup(x, y, text, color = '#fde047', scale = 1) {
+    if (this.popups.length >= 14) this.popups.shift();
+    this.popups.push({
+      x,
+      y,
+      text,
+      color,
+      scale,
+      life: 0,
+      maxLife: 0.78,
+    });
   }
 
   spawnSplashRing(x, y, maxRadius = 28, color = '#67e8f9') {
@@ -235,6 +250,15 @@ export class ParticleSystem {
         p.vy *= 0.96;
       }
     }
+    for (let i = this.popups.length - 1; i >= 0; i -= 1) {
+      const pop = this.popups[i];
+      pop.life += dt;
+      if (pop.life >= pop.maxLife) {
+        this.popups.splice(i, 1);
+        continue;
+      }
+      pop.y -= 42 * dt;
+    }
   }
 
   draw(ctx, cameraX) {
@@ -308,6 +332,32 @@ export class ParticleSystem {
         ctx.beginPath();
         ctx.arc(sx - p.size * 0.28, p.y - p.size * 0.28, p.size * 0.28, 0, Math.PI * 2);
         ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Floating score / combo / close-call popups
+    if (this.popups.length > 0) {
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (let i = 0; i < this.popups.length; i += 1) {
+        const pop = this.popups[i];
+        const t = pop.life / pop.maxLife;
+        const alpha = t < 0.2 ? t / 0.2 : Math.max(0, 1 - (t - 0.2) / 0.8);
+        const popScale = pop.scale * (t < 0.15 ? 0.8 + (t / 0.15) * 0.32 : 1.12 - t * 0.14);
+        const sx = pop.x - cameraX;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(sx, pop.y);
+        ctx.scale(popScale, popScale);
+        ctx.font = '800 13px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = 'rgba(20, 8, 26, 0.92)';
+        ctx.strokeText(pop.text, 0, 0);
+        ctx.fillStyle = pop.color;
+        ctx.fillText(pop.text, 0, 0);
+        ctx.restore();
       }
       ctx.restore();
     }

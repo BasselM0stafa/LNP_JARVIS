@@ -7,6 +7,7 @@
 
 import {
   WORLD_HEIGHT,
+  MIN_VIEW_WIDTH,
   FLOOR_Y,
   BYPASS_TOP_Y,
   BYPASS_BOTTOM_Y,
@@ -54,6 +55,41 @@ import { SoundEngine } from './audio.js';
 import { GameRenderer } from './renderer.js';
 import { AssetLoader } from './assetLoader.js';
 
+const STORAGE_KEY = 'jarvis_lnp_dash_stats_v1';
+
+function loadSavedStats() {
+  try {
+    const raw = window.localStorage?.getItem(STORAGE_KEY);
+    if (!raw) return { bestProgress: 0, bestScore: 0, totalWins: 0 };
+    const parsed = JSON.parse(raw);
+    return {
+      bestProgress: Number(parsed.bestProgress) || 0,
+      bestScore: Number(parsed.bestScore) || 0,
+      totalWins: Number(parsed.totalWins) || 0,
+    };
+  } catch {
+    return { bestProgress: 0, bestScore: 0, totalWins: 0 };
+  }
+}
+
+function saveStats(stats) {
+  try {
+    window.localStorage?.setItem(STORAGE_KEY, JSON.stringify(stats));
+  } catch {
+    // Ignore storage quota or private-mode errors
+  }
+}
+
+function triggerHaptic(pattern) {
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(pattern);
+    }
+  } catch {
+    // Ignore unsupported devices
+  }
+}
+
 export class GameEngine {
   constructor(canvas, onHudUpdate) {
     this.canvas = canvas;
@@ -81,20 +117,31 @@ export class GameEngine {
     this.hudEmitTimer = 0;
 
     this.viewWidth = 960;
+    this.viewHeight = WORLD_HEIGHT;
+    this.verticalOffset = 0;
+    this.isPortrait = false;
     this.scale = 1;
 
     // Selectable setup
     this.skinId = 'mc3';
     this.pegId = 'peg100';
+    this.checkpointsEnabled = false;
+    this.checkpointStageIdx = 0;
 
     // Persistent run stats
+    const saved = loadSavedStats();
     this.attempt = 1;
-    this.bestProgress = 0;
+    this.bestProgress = saved.bestProgress;
+    this.bestScore = saved.bestScore;
+    this.totalWins = saved.totalWins;
+    this.bestX = (this.bestProgress / 100) * this.level.goals[0].x;
 
     // Ambient timers
     this.ambientTime = 0;
     this.flowOffset = 0;
     this.pulseTimer = 0;
+    this.pulseStep = 0;
+    this.beatPulse = 0;
 
     // Input
     this.jumpHeld = false;
@@ -125,23 +172,42 @@ export class GameEngine {
     this.emitHud(true);
   }
 
-  resetRun(nextMode = 'playing') {
+  setCheckpointsEnabled(enabled) {
+    this.checkpointsEnabled = Boolean(enabled);
+    if (!this.checkpointsEnabled) {
+      this.checkpointStageIdx = 0;
+    }
+    this.emitHud(true);
+  }
+
+  resetRun(nextMode = 'playing', useCheckpoint = false) {
     const peg = getPegConfig(this.pegId);
     const skin = getSkinConfig(this.skinId);
+
+    const startStageIdx =
+      nextMode === 'playing' && useCheckpoint && this.checkpointsEnabled
+        ? this.checkpointStageIdx
+        : 0;
+    const startStage = this.level.stages[startStageIdx] || this.level.stages[0];
+    const startX = startStageIdx > 0 ? startStage.startX + 20 : 0;
+    const startsInShip = startX >= this.level.shipStartX;
 
     this.mode = nextMode; // 'ready' | 'playing' | 'dead' | 'won'
     this.outcomeType = null; // 'cleared' | 'bypass' | 'tissue' | 'lymph'
     this.hitGoalId = null;
-    this.controlMode = 'cube'; // 'cube' | 'ship'
-    this.regimeId = 'normal';
-    this.runTime = 0;
+    this.controlMode = startsInShip ? 'ship' : 'cube';
+    this.regimeId = startStageIdx === 0 ? 'intro' : 'normal';
+    this.runTime = startStageIdx > 0 ? 3.5 : 0;
     this.stateTimer = 0;
-    this.plungerProgress = nextMode === 'ready' ? 0 : 0.001;
+    this.hitstopTimer = 0;
+    this.plungerProgress = nextMode === 'ready' ? 0 : startStageIdx > 0 ? 1 : 0.001;
     this.winProgress = 0;
     this.deathFlash = 0;
     this.shakeTimer = 0;
     this.shakeIntensity = 0;
     this.pulseTimer = 0;
+    this.pulseStep = 0;
+    this.beatPulse = 0;
     this.coyoteTimer = 0;
     this.jumpBufferTimer = 0;
     this.orbBufferTimer = 0;
@@ -150,16 +216,37 @@ export class GameEngine {
     this.depotRatio = 0;
     this.inGag = false;
     this.reverseActive = false;
-    this.wasGrounded = true;
+    this.wasGrounded = !startsInShip;
     this.squash = { x: 1, y: 1 };
     this.expression = 'focused';
     this.flowAngleDeg = 0;
-    this.lastStageIndex = 0;
+    this.lastStageIndex = startStageIdx;
     this.mass = createMassBalance();
+
+    // Score, combo & engagement state
+    this.score = 0;
+    this.combo = 0;
+    this.maxCombo = 0;
+    this.comboTimer = 0;
+    this.orbsCollected = 0;
+    this.nearMissCount = 0;
+    this.nearMissedSpikes = new Set();
+    this.passedBestThisRun = this.bestProgress < 5;
+    this.runStartBestProgress = this.bestProgress;
+    this.bestX = (this.bestProgress / 100) * this.level.goals[0].x;
+    this.stageBanner =
+      nextMode === 'playing'
+        ? {
+            range: startStage.range,
+            name: startStage.name,
+            timer: 0,
+            maxTime: 1.85,
+          }
+        : null;
 
     // Reset dynamic level triggers
     this.level.portals.forEach((p) => {
-      p.triggered = false;
+      p.triggered = p.x < startX;
     });
     this.level.jumpOrbs.forEach((o) => {
       o.used = false;
@@ -167,17 +254,23 @@ export class GameEngine {
     this.level.saturationOrbs.forEach((o) => {
       o.used = false;
     });
+    this.level.cargoOrbs.forEach((o) => {
+      o.collected = o.x < startX;
+    });
 
-    const baseRegime = FLOW_REGIMES.normal;
-    this.currentVelocity = getFlowVelocity(0, baseRegime.gameSpeed);
-    this.currentSurge = nextMode === 'playing' ? 1 : 0.22;
+    const baseRegime = FLOW_REGIMES[this.regimeId] || FLOW_REGIMES.intro;
+    this.currentVelocity =
+      startStageIdx === 0
+        ? getFlowVelocity(0, baseRegime.gameSpeed)
+        : baseRegime.gameSpeed;
+    this.currentSurge = nextMode === 'playing' && startStageIdx === 0 ? 0.65 : 0.22;
 
     this.player = {
-      x: 0,
-      y: FLOOR_Y - peg.playerSize,
+      x: startX,
+      y: startsInShip ? 260 : FLOOR_Y - peg.playerSize,
       size: peg.playerSize,
       vy: 0,
-      grounded: true,
+      grounded: !startsInShip,
       rotation: 0,
     };
 
@@ -187,9 +280,14 @@ export class GameEngine {
     if (nextMode === 'playing') {
       this.sound.unlock();
       this.sound.playLaunch();
-      this.particles.spawnInjectionBurst(2, FLOOR_Y - peg.playerSize * 0.5, skin.coreColor);
-      this.shakeTimer = 0.18;
-      this.shakeIntensity = 4;
+      this.particles.spawnInjectionBurst(
+        startX + 2,
+        this.player.y + peg.playerSize * 0.5,
+        skin.coreColor
+      );
+      this.shakeTimer = 0.14;
+      this.shakeIntensity = 3;
+      triggerHaptic(12);
     }
 
     this.emitHud(true);
@@ -233,8 +331,8 @@ export class GameEngine {
     const parent = this.canvas.parentElement;
     if (!parent) return;
     const rect = parent.getBoundingClientRect();
-    const width = Math.max(320, Math.floor(rect.width));
-    const height = Math.max(240, Math.floor(rect.height));
+    const width = Math.max(300, Math.floor(rect.width));
+    const height = Math.max(220, Math.floor(rect.height));
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     this.canvas.width = Math.floor(width * dpr);
@@ -242,14 +340,21 @@ export class GameEngine {
     this.canvas.style.width = `${width}px`;
     this.canvas.style.height = `${height}px`;
 
-    this.scale = (height * dpr) / WORLD_HEIGHT;
+    const scaleX = (width * dpr) / MIN_VIEW_WIDTH;
+    const scaleY = (height * dpr) / WORLD_HEIGHT;
+    this.scale = Math.min(scaleX, scaleY);
     this.viewWidth = (width * dpr) / this.scale;
+    this.viewHeight = (height * dpr) / this.scale;
+    this.isPortrait = height > width * 1.05;
+    // Slightly above vertical center on tall portrait phones so thumb taps stay clear of Jarvis
+    this.verticalOffset = Math.max(0, (this.viewHeight - WORLD_HEIGHT) * 0.42);
     this.cameraX = this.computeCameraX();
   }
 
   computeCameraX() {
-    const focusX = Math.max(150, Math.min(270, this.viewWidth * 0.25));
-    return Math.max(-205, this.player.x - focusX);
+    const focusRatio = this.isPortrait ? 0.21 : 0.24;
+    const focusX = Math.max(122, Math.min(260, this.viewWidth * focusRatio));
+    return Math.max(-185, this.player.x - focusX);
   }
 
   setMuted(muted) {
@@ -268,13 +373,16 @@ export class GameEngine {
 
     if (this.mode === 'ready') {
       this.jumpHeld = true;
-      this.resetRun('playing');
+      this.resetRun('playing', false);
       return;
     }
 
     if (this.mode === 'dead') {
-      this.jumpHeld = true;
-      this.retry();
+      // Short 220ms grace period so a frantic mid-air tap right on crash doesn't skip the fail modal
+      if (this.stateTimer >= 0.22) {
+        this.jumpHeld = true;
+        this.retry(false);
+      }
       return;
     }
 
@@ -299,11 +407,12 @@ export class GameEngine {
     this.sound.unlock();
     if (resetAll) {
       this.attempt = 1;
-      this.resetRun('playing');
+      this.checkpointStageIdx = 0;
+      this.resetRun('playing', false);
       return;
     }
     this.attempt += 1;
-    this.resetRun('playing');
+    this.resetRun('playing', this.checkpointsEnabled);
   }
 
   stepSimulation(dt) {
@@ -311,10 +420,22 @@ export class GameEngine {
     const skin = getSkinConfig(this.skinId);
     const peg = getPegConfig(this.pegId);
 
+    if (this.hitstopTimer > 0) {
+      this.hitstopTimer = Math.max(0, this.hitstopTimer - dt);
+      return;
+    }
+
     if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - dt);
     if (this.deathFlash > 0) this.deathFlash = Math.max(0, this.deathFlash - dt * 2.4);
+    if (this.beatPulse > 0) this.beatPulse = Math.max(0, this.beatPulse - dt * 4.5);
     if (this.shieldDeflectCooldown > 0) {
       this.shieldDeflectCooldown = Math.max(0, this.shieldDeflectCooldown - dt);
+    }
+    if (this.stageBanner) {
+      this.stageBanner.timer += dt;
+      if (this.stageBanner.timer >= this.stageBanner.maxTime) {
+        this.stageBanner = null;
+      }
     }
 
     if (this.mode === 'ready') {
@@ -383,11 +504,37 @@ export class GameEngine {
         ? 'squint'
         : 'focused';
 
-    // Track stage transitions
+    // Track stage transitions & optional checkpoint saves
     const stageIdx = Math.min(3, Math.floor((this.player.x / this.level.length) * 4));
     if (stageIdx > this.lastStageIndex) {
       this.lastStageIndex = stageIdx;
+      const nextStage = this.level.stages[stageIdx];
+      this.stageBanner = {
+        range: nextStage.range,
+        name: nextStage.name,
+        timer: 0,
+        maxTime: 1.9,
+      };
+      if (this.checkpointsEnabled && stageIdx > this.checkpointStageIdx) {
+        this.checkpointStageIdx = stageIdx;
+        this.particles.spawnPopup(
+          this.player.x + this.player.size * 0.5,
+          this.player.y - 26,
+          'CHECKPOINT SAVED!',
+          '#67e8f9',
+          1.1
+        );
+      }
       this.sound.playCheckpoint();
+      triggerHaptic([12, 35, 16]);
+    }
+
+    // Combo decay timer
+    if (this.comboTimer > 0) {
+      this.comboTimer = Math.max(0, this.comboTimer - dt);
+      if (this.comboTimer === 0) {
+        this.combo = 0;
+      }
     }
 
     // Transition Cube -> 2D Ship/Wave mode cleanly at 75%
@@ -402,6 +549,14 @@ export class GameEngine {
         '#facc15',
         20
       );
+      this.particles.spawnPopup(
+        this.player.x + this.player.size * 0.5,
+        this.player.y - 22,
+        'GLIDE MODE!',
+        '#fde047',
+        1.15
+      );
+      triggerHaptic([15, 30, 20]);
     }
 
     // Check Speed Portals (<, >, >>)
@@ -418,6 +573,9 @@ export class GameEngine {
           FLOW_REGIMES[portal.regime].color,
           14
         );
+        const speedTag =
+          portal.regime === 'turbo' ? 'TURBO!' : portal.regime === 'slow' ? 'SLOW MO' : 'FULL FLOW!';
+        this.particles.spawnPopup(portal.x, this.player.y - 18, speedTag, FLOW_REGIMES[portal.regime].color, 1.05);
       }
     }
 
@@ -428,7 +586,7 @@ export class GameEngine {
     // Compute horizontal velocity (syringe decay + portal regime + GAG drag + reverse headwind)
     const regime = FLOW_REGIMES[this.regimeId] || FLOW_REGIMES.normal;
     const surgeBase =
-      this.runTime < 3.2
+      this.runTime < 3.0
         ? getFlowVelocity(this.runTime, regime.gameSpeed)
         : regime.gameSpeed;
     const surgeFactor = getSurgeFactor(this.runTime);
@@ -452,16 +610,45 @@ export class GameEngine {
     this.currentVelocity = speed;
     this.flowOffset += (speed > 0 ? speed : -180) * 1.18 * dt;
 
-    // Subtle rhythmic pulse synced to travel
+    // Rhythmic synth pulse synced to travel
     this.pulseTimer += dt;
-    const pulsePeriod = Math.max(0.28, 0.44 - this.currentSurge * 0.14);
+    const pulsePeriod = Math.max(0.24, 0.38 - this.currentSurge * 0.11);
     if (this.pulseTimer >= pulsePeriod) {
       this.pulseTimer = 0;
-      this.sound.playPulse(this.currentSurge);
+      this.beatPulse = 1;
+      this.sound.playPulse(this.currentSurge, this.pulseStep, this.controlMode === 'ship');
+      this.pulseStep = (this.pulseStep + 1) % 8;
     }
 
     // Horizontal step clamped behind x = 0
     this.player.x = clampBehindOrigin(this.player.x + speed * dt);
+
+    // Passive distance score
+    if (speed > 0) {
+      this.score += speed * dt * 0.12;
+    }
+
+    // Check Collectible Golden mRNA Cargo Sparks
+    for (let i = 0; i < this.level.cargoOrbs.length; i += 1) {
+      const orb = this.level.cargoOrbs[i];
+      if (orb.collected) continue;
+      if (Math.abs(orb.x - this.player.x) > 70) continue;
+      if (checkOrbOverlap(this.player, orb, 8)) {
+        orb.collected = true;
+        this.orbsCollected += 1;
+        this.combo += 1;
+        if (this.combo > this.maxCombo) this.maxCombo = this.combo;
+        this.comboTimer = 2.8;
+        const mult = Math.min(5, 1 + Math.floor((this.combo - 1) / 3));
+        const pts = 100 * mult;
+        this.score += pts;
+        this.sound.playCollect(this.combo);
+        this.particles.spawnOrbBurst(orb.x, orb.y, '#fde047', 10);
+        const label = mult > 1 ? `+${pts} x${mult}` : `+${pts}`;
+        this.particles.spawnPopup(orb.x, orb.y - 12, label, mult > 1 ? '#fde047' : '#a5f3fc', mult > 1 ? 1.08 : 0.95);
+        triggerHaptic(8);
+      }
+    }
 
     // Check Saturation Shield Orbs (Km = 50 µg/cm³, 4.0s immunity)
     for (let i = 0; i < this.level.saturationOrbs.length; i += 1) {
@@ -470,8 +657,11 @@ export class GameEngine {
       if (checkOrbOverlap(this.player, orb, 6)) {
         orb.used = true;
         this.shieldRemaining = SHIELD_DURATION;
+        this.score += 250;
         this.sound.playShield();
         this.particles.spawnOrbBurst(orb.x, orb.y, '#60a5fa', 22);
+        this.particles.spawnPopup(orb.x, orb.y - 18, 'SHIELD! +250', '#93c5fd', 1.12);
+        triggerHaptic([14, 24, 14]);
       }
     }
 
@@ -484,15 +674,18 @@ export class GameEngine {
       for (let i = 0; i < this.level.jumpOrbs.length; i += 1) {
         const orb = this.level.jumpOrbs[i];
         if (orb.used) continue;
-        if (checkOrbOverlap(this.player, orb, 12)) {
+        if (checkOrbOverlap(this.player, orb, 14)) {
           orb.used = true;
           this.player.vy = ORB_JUMP_VELOCITY;
           this.player.grounded = false;
           this.coyoteTimer = 0;
           this.jumpBufferTimer = 0;
           this.orbBufferTimer = 0;
+          this.score += 150;
           this.sound.playOrb();
           this.particles.spawnOrbBurst(orb.x, orb.y, '#67e8f9', 16);
+          this.particles.spawnPopup(orb.x, orb.y - 14, 'BOUNCE! +150', '#67e8f9', 1.0);
+          triggerHaptic(10);
           break;
         }
       }
@@ -642,12 +835,20 @@ export class GameEngine {
           // Michaelis-Menten saturation immunity safely skims receptor cups!
           if (this.shieldDeflectCooldown <= 0) {
             this.shieldDeflectCooldown = 0.16;
+            this.score += 75;
             this.sound.playShieldDeflect();
             this.particles.spawnOrbBurst(
               this.player.x + this.player.size * 0.5,
               this.player.y + this.player.size * 0.5,
               '#93c5fd',
               6
+            );
+            this.particles.spawnPopup(
+              this.player.x + this.player.size * 0.5,
+              this.player.y - 16,
+              'BLOCK! +75',
+              '#93c5fd',
+              0.92
             );
           }
         } else {
@@ -657,6 +858,27 @@ export class GameEngine {
       } else if (Math.abs(sp.x - pRect.x) < 18 && this.shieldRemaining <= 0) {
         // Subtle linear clearance micro-loss while skimming unshielded receptor cups
         transferDose(this.mass, 'cleared', 0.008 * dt);
+
+        // Close-call bonus when narrowly clearing an upright spike in mid-air!
+        if (!this.nearMissedSpikes.has(i) && !this.player.grounded) {
+          const verticalGap =
+            sp.orientation === 'down'
+              ? pRect.y - (sp.y + sp.h)
+              : sp.y - (pRect.y + pRect.h);
+          if (verticalGap >= 0 && verticalGap <= 20) {
+            this.nearMissedSpikes.add(i);
+            this.nearMissCount += 1;
+            this.score += 50;
+            this.sound.playNearMiss();
+            this.particles.spawnPopup(
+              this.player.x + this.player.size * 0.5,
+              this.player.y - 16,
+              'CLOSE! +50',
+              '#f472b6',
+              0.92
+            );
+          }
+        }
       }
     }
 
@@ -670,10 +892,29 @@ export class GameEngine {
       }
     }
 
-    // Progress tracking
+    // Progress tracking + NEW BEST celebration!
     const progress = this.getProgressPercent();
     if (progress > this.bestProgress) {
       this.bestProgress = progress;
+      if (!this.passedBestThisRun && this.runStartBestProgress >= 5) {
+        this.passedBestThisRun = true;
+        this.score += 300;
+        this.sound.playNewBest();
+        this.particles.spawnOrbBurst(
+          this.player.x + this.player.size * 0.5,
+          this.player.y + this.player.size * 0.5,
+          '#fde047',
+          18
+        );
+        this.particles.spawnPopup(
+          this.player.x + this.player.size * 0.5,
+          this.player.y - 26,
+          'NEW BEST! +300',
+          '#fde047',
+          1.2
+        );
+        triggerHaptic([12, 24, 18]);
+      }
     }
 
     // Check staggered 3-capillary lymphatic array win!
@@ -697,10 +938,23 @@ export class GameEngine {
     this.cameraX = this.computeCameraX();
   }
 
+  persistStats() {
+    const finalScore = Math.round(this.score);
+    if (finalScore > this.bestScore) {
+      this.bestScore = finalScore;
+    }
+    saveStats({
+      bestProgress: this.bestProgress,
+      bestScore: this.bestScore,
+      totalWins: this.totalWins,
+    });
+  }
+
   triggerFail(outcomeType) {
     this.mode = 'dead';
     this.outcomeType = outcomeType; // 'cleared' | 'tissue' | 'bypass'
     this.stateTimer = 0;
+    this.hitstopTimer = 0.055;
     this.deathFlash = outcomeType === 'bypass' ? 0.5 : 1;
     this.shakeTimer = DEATH_FREEZE_DURATION * 0.45;
     this.shakeIntensity = 9;
@@ -711,6 +965,7 @@ export class GameEngine {
       bypass: 'bypass',
     };
     finalizeMassBalance(this.mass, terminalMap[outcomeType] || 'cleared');
+    this.persistStats();
 
     const burstColor =
       outcomeType === 'tissue' ? '#cbd5e1' : outcomeType === 'bypass' ? '#eab308' : '#ff5722';
@@ -720,6 +975,7 @@ export class GameEngine {
       burstColor
     );
     this.sound.playDeath();
+    triggerHaptic([35, 30, 50]);
     this.emitHud(true);
   }
 
@@ -729,9 +985,13 @@ export class GameEngine {
     this.hitGoalId = goal.id;
     this.stateTimer = 0;
     this.bestProgress = 100;
+    this.score += goal.id === 'center' ? 1500 : 1000;
+    this.totalWins += 1;
     finalizeMassBalance(this.mass, 'lymph');
+    this.persistStats();
     this.particles.spawnWinBurst(goal.x, goal.y);
     this.sound.playWin();
+    triggerHaptic([20, 40, 20, 40, 40]);
     this.emitHud(true);
   }
 
@@ -747,7 +1007,14 @@ export class GameEngine {
 
   renderFrame() {
     const ctx = this.ctx;
+    // Reset transform to full scaled canvas, fill backdrop, then center playfield vertically for tall portrait screens
     ctx.setTransform(this.scale, 0, 0, this.scale, 0, 0);
+
+    if (this.verticalOffset > 0) {
+      ctx.fillStyle = '#140818';
+      ctx.fillRect(0, 0, this.viewWidth, this.viewHeight);
+      ctx.translate(0, this.verticalOffset);
+    }
 
     const shakeOffset =
       this.shakeTimer > 0
@@ -759,9 +1026,13 @@ export class GameEngine {
 
     this.renderer.render(ctx, this.viewWidth, {
       cameraX: this.cameraX,
+      viewHeight: this.viewHeight,
+      verticalOffset: this.verticalOffset,
+      isPortrait: this.isPortrait,
       time: this.ambientTime,
       flowOffset: this.flowOffset,
       surgeFactor: this.currentSurge,
+      beatPulse: this.beatPulse,
       plungerProgress: this.plungerProgress,
       player: this.player,
       level: this.level,
@@ -781,6 +1052,10 @@ export class GameEngine {
       hitGoalId: this.hitGoalId,
       expression: this.expression,
       squash: this.squash,
+      bestX: this.runStartBestProgress >= 5 && this.runStartBestProgress < 100 ? this.bestX : 0,
+      bestPercent: this.runStartBestProgress,
+      stageBanner: this.stageBanner,
+      regimeId: this.regimeId,
     });
   }
 
@@ -800,9 +1075,18 @@ export class GameEngine {
       controlMode: this.controlMode,
       progress: this.mode === 'won' ? 100 : this.getProgressPercent(),
       bestProgress: this.bestProgress,
+      score: Math.round(this.score),
+      bestScore: Math.max(this.bestScore, Math.round(this.score)),
+      combo: this.combo,
+      maxCombo: this.maxCombo,
+      orbsCollected: this.orbsCollected,
+      totalWins: this.totalWins,
       attempt: this.attempt,
       stageName: stage.name,
       stageRange: stage.range,
+      checkpointsEnabled: this.checkpointsEnabled,
+      checkpointStageIdx: this.checkpointStageIdx,
+      isPortrait: this.isPortrait,
       velocityPx: Math.round(this.currentVelocity),
       physU: this.reverseActive ? -1.0 : regime.physU,
       pe: regime.pe,

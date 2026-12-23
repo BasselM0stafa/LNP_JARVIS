@@ -66,9 +66,13 @@ export class GameRenderer {
   render(ctx, viewWidth, state) {
     const {
       cameraX,
+      viewHeight = WORLD_HEIGHT,
+      verticalOffset = 0,
+      isPortrait = false,
       time,
       flowOffset,
       surgeFactor,
+      beatPulse = 0,
       plungerProgress,
       player,
       level,
@@ -88,6 +92,10 @@ export class GameRenderer {
       hitGoalId,
       expression,
       squash,
+      bestX = 0,
+      bestPercent = 0,
+      stageBanner = null,
+      regimeId = 'normal',
     } = state;
 
     ctx.save();
@@ -96,7 +104,16 @@ export class GameRenderer {
     }
 
     // 1. Far parallax: rich deep warm plum / burgundy-navy muscle tissue chamber
-    this.drawFarBackground(ctx, viewWidth, cameraX, time, controlMode === 'ship');
+    this.drawFarBackground(
+      ctx,
+      viewWidth,
+      cameraX,
+      time,
+      controlMode === 'ship',
+      beatPulse,
+      verticalOffset,
+      viewHeight
+    );
 
     // 2. Mid parallax: woven collagen ECM strands + microscope bokeh dust motes
     this.drawMidCollagenAndBokeh(ctx, viewWidth, cameraX, time);
@@ -116,11 +133,16 @@ export class GameRenderer {
     // 4. Reverse / opposing-flow zone overlays (warm crimson ripples)
     this.drawReverseZones(ctx, viewWidth, cameraX, level.reverseZones, time);
 
-    // 5. Subtle in-world player cues
+    // 5. Personal Best ghost flag marker in-world
+    if (bestX > 80) {
+      this.drawBestMarker(ctx, viewWidth, cameraX, bestX, bestPercent, time);
+    }
+
+    // 6. Subtle in-world player cues
     this.drawAnnotations(ctx, viewWidth, cameraX, level.annotations);
 
     // 7. Muscle tissue floor & ceiling (transitions cleanly to open bypass boundaries at 75%)
-    this.drawBoundaries(ctx, viewWidth, cameraX, level.shipStartX);
+    this.drawBoundaries(ctx, viewWidth, cameraX, level.shipStartX, verticalOffset, viewHeight);
 
     // 8. Elevated coral-plum myocyte steps with cut-fiber cross-section ends
     this.drawPlatforms(ctx, viewWidth, cameraX, level.platforms);
@@ -145,6 +167,11 @@ export class GameRenderer {
     // 12. Pressurized bubble-eddy Jump Orbs
     this.drawJumpOrbs(ctx, viewWidth, cameraX, level.jumpOrbs, time);
 
+    // 12b. Collectible Golden mRNA Energy Sparks
+    if (level.cargoOrbs) {
+      this.drawCargoOrbs(ctx, viewWidth, cameraX, level.cargoOrbs, time);
+    }
+
     // 13. High-Dose Saturation Shield Orbs (Km = 50 cluster of mini blue LNPs)
     this.drawSaturationOrbs(ctx, viewWidth, cameraX, level.saturationOrbs, time);
 
@@ -157,10 +184,10 @@ export class GameRenderer {
     // 16. Detailed cartoon initial lymphatic capillary cross-section array
     this.drawCapillaryArray(ctx, viewWidth, cameraX, level.goals, time, winProgress, hitGoalId);
 
-    // 17. Fluid splash rings, bubble trail & lipid-burst droplets
+    // 17. Fluid splash rings, bubble trail, lipid-burst droplets & floating popups
     particles.draw(ctx, cameraX);
 
-    // 18. Jarvis (expressive cartoon mRNA-LNP with PEG hairs & squash/stretch!)
+    // 18. Jarvis (player cube with Jarvis portrait, PEG hairs & squash/stretch!)
     if (mode !== 'dead') {
       const shrink = mode === 'won' ? Math.max(0.14, 1 - winProgress * 0.86) : 1;
       const alpha = mode === 'won' ? Math.max(0, 1 - winProgress) : 1;
@@ -182,17 +209,22 @@ export class GameRenderer {
       );
     }
 
+    // 18b. Dynamic Turbo / High-Surge speed lines
+    if (mode === 'playing' && (regimeId === 'turbo' || surgeFactor > 0.52)) {
+      this.drawSpeedLines(ctx, viewWidth, time, regimeId === 'turbo' ? 1 : surgeFactor);
+    }
+
     // 19. Subtle warm crimson screen pulse inside opposing flow (u < 0)
     if (reverseActive) {
       const pulse = 0.72 + 0.28 * Math.sin(time * 9);
       ctx.fillStyle = `rgba(225, 29, 72, ${(0.12 * pulse).toFixed(3)})`;
-      ctx.fillRect(-16, -16, viewWidth + 32, WORLD_HEIGHT + 32);
+      ctx.fillRect(-16, -verticalOffset - 16, viewWidth + 32, viewHeight + 32);
     }
 
     // 20. Transient impact flash
     if (deathFlash > 0) {
       ctx.fillStyle = `rgba(251, 146, 60, ${(deathFlash * 0.26).toFixed(3)})`;
-      ctx.fillRect(-16, -16, viewWidth + 32, WORLD_HEIGHT + 32);
+      ctx.fillRect(-16, -verticalOffset - 16, viewWidth + 32, viewHeight + 32);
     }
 
     // 21. Launch pressure splash wave near x = 0
@@ -208,11 +240,33 @@ export class GameRenderer {
       ctx.stroke();
     }
 
+    // 22. Animated Stage Transition Banner
+    if (stageBanner && mode === 'playing') {
+      this.drawStageBanner(ctx, viewWidth, stageBanner);
+    }
+
+    // 23. Subtle portrait thumb-zone cue below the muscle floor so mobile players see the tap area
+    if (isPortrait && verticalOffset > 40 && mode === 'playing') {
+      const lowerCenterY = WORLD_HEIGHT + (viewHeight - verticalOffset - WORLD_HEIGHT) * 0.46;
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.font = '700 13px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+      ctx.fillStyle = 'rgba(165, 243, 252, 0.34)';
+      ctx.fillText(
+        controlMode === 'ship' ? 'HOLD ANYWHERE TO FLY UP' : 'TAP OR HOLD ANYWHERE TO JUMP',
+        viewWidth * 0.5,
+        lowerCenterY
+      );
+      ctx.restore();
+    }
+
     ctx.restore();
   }
 
-  drawFarBackground(ctx, viewWidth, cameraX, time, isShip) {
-    // Rich dark warm plum / burgundy-navy living muscle backdrop (never flat black!)
+  drawFarBackground(ctx, viewWidth, cameraX, time, isShip, beatPulse = 0, verticalOffset = 0, viewHeight = WORLD_HEIGHT) {
+    // Rich dark warm plum / burgundy-navy living muscle backdrop (fills full portrait height seamlessly)
+    const topY = -verticalOffset - 16;
+    const fullH = Math.max(WORLD_HEIGHT + 32, viewHeight + 32);
     const grad = ctx.createLinearGradient(0, 0, 0, WORLD_HEIGHT);
     if (isShip) {
       grad.addColorStop(0, '#160d1f');
@@ -225,7 +279,15 @@ export class GameRenderer {
       grad.addColorStop(1, '#140818');
     }
     ctx.fillStyle = grad;
-    ctx.fillRect(-16, -16, viewWidth + 32, WORLD_HEIGHT + 32);
+    ctx.fillRect(-16, topY, viewWidth + 32, fullH);
+
+    // Subtle beat-synced ambient center glow
+    if (beatPulse > 0.02) {
+      ctx.fillStyle = isShip
+        ? `rgba(250, 204, 21, ${(beatPulse * 0.045).toFixed(3)})`
+        : `rgba(56, 189, 248, ${(beatPulse * 0.05).toFixed(3)})`;
+      ctx.fillRect(-16, CEILING_Y, viewWidth + 32, FLOOR_Y - CEILING_Y);
+    }
 
     // Out-of-focus background muscle bundle bands (slow parallax)
     const offset = ((-cameraX * 0.05) % 240 + 240) % 240;
@@ -386,13 +448,23 @@ export class GameRenderer {
     }
   }
 
-  drawBoundaries(ctx, viewWidth, cameraX, shipStartX) {
+  drawBoundaries(ctx, viewWidth, cameraX, shipStartX, verticalOffset = 0, viewHeight = WORLD_HEIGHT) {
     const splitScreenX = shipStartX - cameraX;
     const muscleTile = this.getSprite('muscleTile');
+    const topExtra = verticalOffset + 24;
+    const bottomExtra = Math.max(24, viewHeight - verticalOffset - WORLD_HEIGHT + 24);
 
     // Solid seamless coral-plum striated muscle tissue corridor before 75%
     const solidEnd = Math.min(viewWidth + 16, Math.max(-16, splitScreenX));
     if (solidEnd > -16) {
+      // Deep tissue fill behind top/bottom bands for portrait screens
+      if (verticalOffset > 0) {
+        ctx.fillStyle = '#3b1228';
+        ctx.fillRect(-16, -topExtra, solidEnd + 16, topExtra + 4);
+        ctx.fillStyle = '#2a0d22';
+        ctx.fillRect(-16, WORLD_HEIGHT - 2, solidEnd + 16, bottomExtra + 4);
+      }
+
       if (muscleTile) {
         const tileW = 256;
         const startX = -((cameraX % tileW + tileW) % tileW);
@@ -419,8 +491,8 @@ export class GameRenderer {
       } else {
         // Fallback cel-shaded muscle bands
         ctx.fillStyle = '#9e3958';
-        ctx.fillRect(-16, 0, solidEnd + 16, CEILING_Y);
-        ctx.fillRect(-16, FLOOR_Y, solidEnd + 16, WORLD_HEIGHT - FLOOR_Y + 16);
+        ctx.fillRect(-16, -topExtra, solidEnd + 16, CEILING_Y + topExtra);
+        ctx.fillRect(-16, FLOOR_Y, solidEnd + 16, WORLD_HEIGHT - FLOOR_Y + bottomExtra);
         ctx.strokeStyle = '#1b0a1c';
         ctx.lineWidth = 4;
         ctx.beginPath();
@@ -436,8 +508,8 @@ export class GameRenderer {
     const openStart = Math.max(-16, splitScreenX);
     if (openStart < viewWidth + 16) {
       ctx.fillStyle = 'rgba(202, 138, 4, 0.14)';
-      ctx.fillRect(openStart, 0, viewWidth + 16 - openStart, BYPASS_TOP_Y);
-      ctx.fillRect(openStart, BYPASS_BOTTOM_Y, viewWidth + 16 - openStart, WORLD_HEIGHT - BYPASS_BOTTOM_Y);
+      ctx.fillRect(openStart, -topExtra, viewWidth + 16 - openStart, BYPASS_TOP_Y + topExtra);
+      ctx.fillRect(openStart, BYPASS_BOTTOM_Y, viewWidth + 16 - openStart, WORLD_HEIGHT - BYPASS_BOTTOM_Y + bottomExtra);
 
       ctx.save();
       ctx.strokeStyle = 'rgba(250, 204, 21, 0.78)';
@@ -1031,10 +1103,50 @@ export class GameRenderer {
       ctx.stroke();
     }
 
-    // Pre-rasterized cartoon mRNA-LNP body sprite
-    if (sprite) {
+    // Pre-rasterized Jarvis face portrait inside a crisp glowing neon HUD cube frame!
+    const faceSprite = this.getSprite('jarvisFace');
+    if (faceSprite) {
+      const r = Math.max(5, half * 0.28);
+      ctx.save();
+      this.roundRectPath(ctx, -half, -half, half * 2, half * 2, r);
+      ctx.clip();
+      ctx.drawImage(faceSprite, -half, -half, half * 2, half * 2);
+
+      // Subtle HUD visor glare & skin tint on edges so MC3 vs DOG-IM4 remain distinct
+      const glare = ctx.createLinearGradient(-half, -half, half, half);
+      glare.addColorStop(0, 'rgba(255, 255, 255, 0.24)');
+      glare.addColorStop(0.38, 'rgba(255, 255, 255, 0)');
+      glare.addColorStop(1, skin.id === 'dogim4' ? 'rgba(251, 146, 60, 0.26)' : 'rgba(34, 211, 238, 0.18)');
+      ctx.fillStyle = glare;
+      ctx.fillRect(-half, -half, half * 2, half * 2);
+
+      // Subtle panic red-amber HUD rim flash when skimming spikes
+      if (expression === 'panic' && shieldRemaining <= 0) {
+        ctx.strokeStyle = 'rgba(251, 113, 133, 0.72)';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(-half + 1, -half + 1, half * 2 - 2, half * 2 - 2);
+      }
+      ctx.restore();
+
+      // Bold comic dark outer border + glowing inner neon HUD rim
+      ctx.strokeStyle = '#140a1d';
+      ctx.lineWidth = 3.4;
+      this.roundRectPath(ctx, -half, -half, half * 2, half * 2, r);
+      ctx.stroke();
+
+      ctx.strokeStyle =
+        shieldRemaining > 0
+          ? '#93c5fd'
+          : expression === 'panic'
+            ? '#fb7185'
+            : skin.coreColor;
+      ctx.lineWidth = 2;
+      this.roundRectPath(ctx, -half + 1.2, -half + 1.2, half * 2 - 2.4, half * 2 - 2.4, Math.max(3, r - 1));
+      ctx.stroke();
+    } else if (sprite) {
       const drawS = half * 2.24;
       ctx.drawImage(sprite, -drawS * 0.5, -drawS * 0.5, drawS, drawS);
+      this.drawExpressiveEyes(ctx, half, expression);
     } else {
       ctx.fillStyle = skin.coreColor;
       ctx.strokeStyle = '#140a1d';
@@ -1042,11 +1154,137 @@ export class GameRenderer {
       this.roundRectPath(ctx, -half, -half, half * 2, half * 2, 8);
       ctx.fill();
       ctx.stroke();
+      this.drawExpressiveEyes(ctx, half, expression);
     }
 
-    // Expressive cartoon eyes/visor drawn crisp & live!
-    this.drawExpressiveEyes(ctx, half, expression);
+    ctx.restore();
+  }
 
+  drawCargoOrbs(ctx, viewWidth, cameraX, cargoOrbs, time) {
+    for (let i = 0; i < cargoOrbs.length; i += 1) {
+      const orb = cargoOrbs[i];
+      if (orb.collected) continue;
+      const sx = orb.x - cameraX;
+      if (sx < -28 || sx > viewWidth + 28) continue;
+
+      const bob = Math.sin(time * 5.2 + orb.phase) * 3.5;
+      const pulse = 1 + 0.14 * Math.sin(time * 7 + orb.phase);
+      const r = orb.radius * pulse;
+
+      ctx.save();
+      ctx.translate(sx, orb.y + bob);
+
+      // Soft outer halo
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.24)';
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.45, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating glossy golden diamond core
+      ctx.rotate(time * 2.2 + orb.phase);
+      ctx.fillStyle = '#fde047';
+      ctx.strokeStyle = '#180a1c';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(0, -r);
+      ctx.lineTo(r * 0.86, 0);
+      ctx.lineTo(0, r);
+      ctx.lineTo(-r * 0.86, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Specular white sparkle center
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(-r * 0.16, -r * 0.2, r * 0.26, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+  }
+
+  drawBestMarker(ctx, viewWidth, cameraX, bestX, bestPercent, time) {
+    const sx = bestX - cameraX;
+    if (sx < -60 || sx > viewWidth + 60) return;
+
+    const pulse = 0.55 + 0.25 * Math.sin(time * 4.5);
+    ctx.save();
+    ctx.strokeStyle = `rgba(253, 224, 71, ${pulse.toFixed(3)})`;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.moveTo(sx, CEILING_Y + 6);
+    ctx.lineTo(sx, FLOOR_Y - 6);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Small glowing BEST badge
+    const label = `BEST ${bestPercent}%`;
+    ctx.font = '800 10px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+    const tw = ctx.measureText(label).width + 14;
+    const bx = sx - tw * 0.5;
+    const by = CEILING_Y + 12;
+    ctx.fillStyle = 'rgba(24, 10, 29, 0.86)';
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 1.6;
+    this.roundRectPath(ctx, bx, by, tw, 20, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#fef08a';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, sx, by + 10.5);
+    ctx.restore();
+  }
+
+  drawSpeedLines(ctx, viewWidth, time, intensity) {
+    ctx.save();
+    ctx.strokeStyle = `rgba(165, 243, 252, ${(0.18 * intensity).toFixed(3)})`;
+    ctx.lineWidth = 1.8;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 8; i += 1) {
+      const y = CEILING_Y + 24 + ((i * 53) % (FLOOR_Y - CEILING_Y - 48));
+      const len = 60 + (i % 3) * 45;
+      const x = viewWidth - (((time * 1350 + i * 197) % (viewWidth + len + 120)) - 60);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + len, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  drawStageBanner(ctx, viewWidth, banner) {
+    const t = banner.timer / banner.maxTime;
+    let alpha = 1;
+    if (t < 0.14) alpha = t / 0.14;
+    else if (t > 0.72) alpha = Math.max(0, (1 - t) / 0.28);
+
+    const slideY = t < 0.14 ? (1 - t / 0.14) * -14 : 0;
+    const cx = viewWidth * 0.5;
+    const cy = CEILING_Y + 42 + slideY;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    const title = `${banner.range} · ${banner.name}`;
+    ctx.font = '800 13px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+    const w = Math.max(190, ctx.measureText(title).width + 36);
+    const h = 32;
+
+    ctx.fillStyle = 'rgba(20, 8, 26, 0.86)';
+    ctx.strokeStyle = 'rgba(103, 232, 249, 0.72)';
+    ctx.lineWidth = 2;
+    this.roundRectPath(ctx, cx - w * 0.5, cy - h * 0.5, w, h, 999);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillText(title, cx, cy + 0.5);
     ctx.restore();
   }
 

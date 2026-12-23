@@ -196,22 +196,91 @@ export class SoundEngine {
     });
   }
 
-  playPulse(surgeFactor) {
+  playCollect(combo = 1) {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    // Pentatonic ascending pitch progression for addictive combo feedback
+    const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51];
+    const freq = scale[Math.min(scale.length - 1, Math.max(0, combo - 1))];
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(freq * 1.25, now + 0.08);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.068, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.15);
+  }
+
+  playNearMiss() {
     if (this.muted || !this.ctx) return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
-    osc.type = 'sine';
-    const baseFreq = 72 + surgeFactor * 44;
-    osc.frequency.setValueAtTime(baseFreq, now);
-    osc.frequency.exponentialRampToValueAtTime(48, now + 0.09);
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(680, now);
+    osc.frequency.exponentialRampToValueAtTime(1020, now + 0.075);
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.025 + surgeFactor * 0.018, now + 0.012);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+    gain.gain.linearRampToValueAtTime(0.045, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
     osc.connect(gain);
     gain.connect(this.ctx.destination);
     osc.start(now);
-    osc.stop(now + 0.11);
+    osc.stop(now + 0.1);
+  }
+
+  playNewBest() {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    [587.33, 783.99, 1046.5].forEach((freq, i) => {
+      const start = now + i * 0.055;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.linearRampToValueAtTime(0.06, start + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.24);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.26);
+    });
+  }
+
+  playPulse(surgeFactor, stepIndex = 0, isShip = false) {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    // Groovy 8-step synth bass progression
+    const pattern = isShip
+      ? [110, 110, 130.81, 146.83, 110, 110, 164.81, 146.83]
+      : [82.41, 82.41, 98.0, 82.41, 110.0, 98.0, 82.41, 73.42];
+    const freq = pattern[stepIndex % pattern.length];
+
+    const osc = this.ctx.createOscillator();
+    const filter = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
+    osc.type = stepIndex % 2 === 0 ? 'triangle' : 'sine';
+    osc.frequency.setValueAtTime(freq * (1 + surgeFactor * 0.08), now);
+    osc.frequency.exponentialRampToValueAtTime(freq * 0.72, now + 0.11);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(340 + surgeFactor * 420, now);
+
+    const amp = (stepIndex % 4 === 0 ? 0.036 : 0.022) + surgeFactor * 0.015;
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(amp, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.13);
   }
 
   playDeath() {

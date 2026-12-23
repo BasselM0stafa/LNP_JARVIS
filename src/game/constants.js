@@ -24,20 +24,33 @@ export const SHIP_MODE_START_X = 8400; // 75%
 export const FIXED_DT = 1 / 120;
 export const MAX_FRAME_DT = 0.05;
 
+// Minimum visible world width so portrait mobile screens still get full reaction lookahead
+export const MIN_VIEW_WIDTH = 660;
+
 // Syringe initial pressure spike: u(t) = u_base + u_inj * exp(-t / tau)
-export const U_BASE = 330; // px/s physiological advection (Pe = 20,000)
-export const U_INJ = 230; // px/s syringe launch surge
-export const TAU = 0.85; // s decay constant
+export const U_BASE = 265; // px/s gentle warm-up opening speed
+export const U_INJ = 85; // px/s smooth syringe launch surge (was 230)
+export const TAU = 0.72; // s decay constant
 
 // Interstitial speed portal regimes (maps game speed -> real biotransport metrics)
 export const FLOW_REGIMES = {
+  intro: {
+    id: 'intro',
+    chevron: '>',
+    label: 'WARM-UP',
+    physU: 0.9,
+    pe: 15000,
+    gameSpeed: 265,
+    color: '#67e8f9',
+    glow: 'rgba(103, 232, 249, 0.35)',
+  },
   slow: {
     id: 'slow',
     chevron: '<',
     label: 'DIFFUSION',
     physU: 0.002, // µm/s
     pe: 10,
-    gameSpeed: 220, // px/s playable slow stretch
+    gameSpeed: 225, // px/s playable slow stretch
     color: '#94a3b8',
     glow: 'rgba(148, 163, 184, 0.35)',
   },
@@ -47,7 +60,7 @@ export const FLOW_REGIMES = {
     label: 'PHYSIOLOGIC',
     physU: 1.2, // µm/s
     pe: 20000,
-    gameSpeed: 330,
+    gameSpeed: 325,
     color: '#38bdf8',
     glow: 'rgba(56, 189, 248, 0.38)',
   },
@@ -57,7 +70,7 @@ export const FLOW_REGIMES = {
     label: 'TURBO SURGE',
     physU: 2.0, // µm/s
     pe: 33333,
-    gameSpeed: 445,
+    gameSpeed: 435,
     color: '#22d3ee',
     glow: 'rgba(34, 211, 238, 0.45)',
   },

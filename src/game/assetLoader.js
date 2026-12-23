@@ -5,6 +5,7 @@
  */
 
 const ASSET_MANIFEST = [
+  { key: 'jarvisFace', url: '/assets/jarvis-face.png', w: 160, h: 160, cropSquare: true },
   { key: 'jarvisMc3', url: '/assets/jarvis-mc3-body.svg', w: 120, h: 120 },
   { key: 'jarvisDogim4', url: '/assets/jarvis-dogim4-body.svg', w: 120, h: 120 },
   { key: 'muscleTile', url: '/assets/muscle-tile.svg', w: 256, h: 96 },
@@ -75,7 +76,14 @@ export class AssetLoader {
           const ctx = off.getContext('2d');
           ctx.imageSmoothingEnabled = true;
           ctx.imageSmoothingQuality = 'high';
-          ctx.drawImage(img, 0, 0, off.width, off.height);
+          if (entry.cropSquare && img.naturalWidth > 0 && img.naturalHeight > 0) {
+            const side = Math.min(img.naturalWidth, img.naturalHeight);
+            const sx = (img.naturalWidth - side) * 0.5;
+            const sy = (img.naturalHeight - side) * 0.5;
+            ctx.drawImage(img, sx, sy, side, side, 0, 0, off.width, off.height);
+          } else {
+            ctx.drawImage(img, 0, 0, off.width, off.height);
+          }
           this.cache.set(entry.key, off);
         } catch {
           // Gracefully fall back to procedural cel-shaded draw if canvas blit fails

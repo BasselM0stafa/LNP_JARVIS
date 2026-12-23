@@ -162,8 +162,8 @@ export function createFullLevel() {
 
   // Speed Portals (<, >, >>) switching u and Pe
   const portals = [
-    // Stage 0 fast physiological advection
-    portal(420, 'normal', FLOOR_Y - 82),
+    // Stage 0 ramps from warm-up intro speed into full physiological advection after opening jumps
+    portal(1480, 'normal', FLOOR_Y - 82),
     // Stage 1 brief turbo dash into final climb
     portal(4980, 'turbo', FLOOR_Y - 88),
     // Stage 2 alternating Pe = 10 diffusion-limited stretches & turbo bursts!
@@ -188,6 +188,60 @@ export function createFullLevel() {
     saturationOrb(7410, FLOOR_Y - 76),
     // Bonus optional orb entering oblique finale for smooth recovery
     saturationOrb(8480, 268),
+  ];
+
+  // Collectible golden mRNA Energy Sparks (act as jump-arc guides & combo score boosters!)
+  const cargoArc = (startX, peakY, count = 3, spacing = 46, dip = 22) => {
+    const items = [];
+    const mid = (count - 1) * 0.5;
+    for (let i = 0; i < count; i += 1) {
+      const norm = mid > 0 ? (i - mid) / mid : 0;
+      items.push({
+        x: startX + i * spacing,
+        y: peakY + norm * norm * dip,
+        radius: 11,
+        collected: false,
+        phase: (startX + i * 31) * 0.03,
+      });
+    }
+    return items;
+  };
+
+  const cargoOrbs = [
+    // Stage 0: welcoming jump arcs over early spikes and along platforms
+    ...cargoArc(280, FLOOR_Y - 46, 3, 52, 0),
+    ...cargoArc(630, FLOOR_Y - 96, 3, 46, 26),
+    ...cargoArc(880, FLOOR_Y - 96, 3, 46, 26),
+    ...cargoArc(1130, FLOOR_Y - 82, 3, 56, 0),
+    ...cargoArc(1610, FLOOR_Y - 96, 3, 60, 0),
+    ...cargoArc(1895, FLOOR_Y - 104, 3, 46, 24),
+    ...cargoArc(2160, FLOOR_Y - 84, 3, 64, 0),
+    ...cargoArc(2500, FLOOR_Y - 96, 3, 46, 22),
+
+    // Stage 1: staircase rhythm & bounce-orb arcs
+    ...cargoArc(3100, FLOOR_Y - 102, 2, 54, 0),
+    ...cargoArc(3360, FLOOR_Y - 152, 2, 54, 0),
+    ...cargoArc(3630, FLOOR_Y - 192, 3, 50, 0),
+    ...cargoArc(4255, FLOOR_Y - 122, 3, 44, 20),
+    ...cargoArc(4580, FLOOR_Y - 146, 2, 58, 0),
+    ...cargoArc(4860, FLOOR_Y - 110, 2, 58, 0),
+    ...cargoArc(5295, FLOOR_Y - 88, 3, 50, 0),
+
+    // Stage 2: shield run & turbo stretches
+    ...cargoArc(6110, FLOOR_Y - 98, 4, 54, 0),
+    ...cargoArc(6440, FLOOR_Y - 76, 3, 56, 18),
+    ...cargoArc(6900, FLOOR_Y - 114, 3, 54, 0),
+    ...cargoArc(7530, FLOOR_Y - 102, 3, 56, 0),
+    ...cargoArc(7800, FLOOR_Y - 84, 4, 54, 16),
+
+    // Stage 3: Stage 4 2D Ship glide ribbons guiding through valve gates!
+    ...cargoArc(8640, 260, 3, 58, 0),
+    ...cargoArc(8930, 258, 3, 52, 0),
+    ...cargoArc(9260, 232, 3, 56, 12),
+    ...cargoArc(9480, 224, 3, 50, 0),
+    ...cargoArc(9900, 262, 4, 56, 14),
+    ...cargoArc(10330, 292, 3, 52, 0),
+    ...cargoArc(10660, 268, 3, 56, 0),
   ];
 
   // Pumping Lymphatic Valve Gates (α_L(t))
@@ -228,7 +282,7 @@ export function createFullLevel() {
 
   // Clean player-friendly in-world cues
   const annotations = [
-    { x: 120, y: CEILING_Y + 42, text: 'TAP OR HOLD SPACE TO JUMP' },
+    { x: 120, y: CEILING_Y + 42, text: 'TAP OR HOLD TO JUMP' },
     { x: 2840, y: CEILING_Y + 42, text: 'STICKY PADS & BOUNCE ORBS' },
     { x: 3855, y: FLOOR_Y - 128, text: 'TAP IN MID-AIR' },
     { x: 5640, y: CEILING_Y + 42, text: 'GRAB THE BLUE SHIELD!' },
@@ -247,6 +301,7 @@ export function createFullLevel() {
     portals,
     jumpOrbs,
     saturationOrbs,
+    cargoOrbs,
     valveGates,
     reverseZones,
     obliqueZones,
