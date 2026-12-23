@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" width="180" height="180">
+  <defs>
+    <radialGradient id="lumenGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.75"/>
+      <stop offset="42%" stop-color="#1d4ed8" stop-opacity="0.88"/>
+      <stop offset="82%" stop-color="#0b1f54"/>
+      <stop offset="100%" stop-color="#071230"/>
+    </radialGradient>
+    <linearGradient id="endoCell" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#60a5fa"/>
+      <stop offset="48%" stop-color="#1d4ed8"/>
+      <stop offset="100%" stop-color="#0f766e"/>
+    </linearGradient>
+    <linearGradient id="endoCellAlt" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2dd4bf"/>
+      <stop offset="52%" stop-color="#0369a1"/>
+      <stop offset="100%" stop-color="#1e3a8a"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Soft outer halo glow -->
+  <circle cx="90" cy="90" r="86" fill="#2563eb" fill-opacity="0.22"/>
+
+  <!-- Deep glowing inner lumen -->
+  <circle cx="90" cy="90" r="64" fill="url(#lumenGlow)"/>
+
+  <!-- Thick ring of 8 overlapping rounded endothelial cells (initial lymphatic flap valves) -->
+  <g stroke="#11091c" stroke-width="4.5" stroke-linejoin="round">
+    <path d="M90 14 A76 76 0 0 1 146 38 L128 56 A49 49 0 0 0 90 41 Z" fill="url(#endoCell)"/>
+    <path d="M144 36 A76 76 0 0 1 166 92 L139 92 A49 49 0 0 0 124 55 Z" fill="url(#endoCellAlt)"/>
+    <path d="M166 90 A76 76 0 0 1 144 146 L124 126 A49 49 0 0 0 139 90 Z" fill="url(#endoCell)"/>
+    <path d="M146 144 A76 76 0 0 1 90 166 L90 139 A49 49 0 0 0 126 124 Z" fill="url(#endoCellAlt)"/>
+    <path d="M92 166 A76 76 0 0 1 34 144 L54 124 A49 49 0 0 0 92 139 Z" fill="url(#endoCell)"/>
+    <path d="M36 146 A76 76 0 0 1 14 88 L41 88 A49 49 0 0 0 56 126 Z" fill="url(#endoCellAlt)"/>
+    <path d="M14 90 A76 76 0 0 1 36 34 L56 54 A49 49 0 0 0 41 90 Z" fill="url(#endoCell)"/>
+    <path d="M34 36 A76 76 0 0 1 92 14 L92 41 A49 49 0 0 0 54 56 Z" fill="url(#endoCellAlt)"/>
+  </g>
+
+  <!-- Subtle endothelial cell nuclei along the ring -->
+  <g fill="#bae6fd" fill-opacity="0.72">
+    <ellipse cx="116" cy="33" rx="6" ry="3.2" transform="rotate(24 116 33)"/>
+    <ellipse cx="147" cy="64" rx="6" ry="3.2" transform="rotate(66 147 64)"/>
+    <ellipse cx="147" cy="116" rx="6" ry="3.2" transform="rotate(114 147 116)"/>
+    <ellipse cx="116" cy="147" rx="6" ry="3.2" transform="rotate(156 116 147)"/>
+    <ellipse cx="64" cy="147" rx="6" ry="3.2" transform="rotate(24 64 147)"/>
+    <ellipse cx="33" cy="116" rx="6" ry="3.2" transform="rotate(66 33 116)"/>
+    <ellipse cx="33" cy="64" rx="6" ry="3.2" transform="rotate(114 33 64)"/>
+    <ellipse cx="64" cy="33" rx="6" ry="3.2" transform="rotate(156 64 33)"/>
+  </g>
+
+  <!-- Inner glowing swirl rim -->
+  <circle cx="90" cy="90" r="46" fill="none" stroke="#93c5fd" stroke-width="2.4" stroke-dasharray="18 12"/>
+  <circle cx="90" cy="90" r="24" fill="#67e8f9" fill-opacity="0.22"/>
+</svg>

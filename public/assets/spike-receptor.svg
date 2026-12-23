@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" width="80" height="80">
+  <defs>
+    <linearGradient id="spikeGrad" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="28%" stop-color="#fb923c"/>
+      <stop offset="68%" stop-color="#ef4444"/>
+      <stop offset="100%" stop-color="#7f1d1d"/>
+    </linearGradient>
+    <linearGradient id="cupGrad" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#b91c1c"/>
+      <stop offset="100%" stop-color="#450a20"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Outer soft orange danger rim matching tight GD spike silhouette -->
+  <path d="M12 72 L40 8 L68 72 Z" fill="#f97316" fill-opacity="0.28"/>
+
+  <!-- Small waving side clathrin receptor prongs -->
+  <g stroke="#1b0714" stroke-width="3.6" stroke-linejoin="round" fill="#fb923c">
+    <path d="M22 65 L10 53 L19 57 Z"/>
+    <path d="M58 65 L70 53 L61 57 Z"/>
+    <path d="M27 52 L17 42 L25 46 Z"/>
+    <path d="M53 52 L63 42 L55 46 Z"/>
+  </g>
+
+  <!-- Main cel-shaded endocytosis receptor spike -->
+  <path d="M13 70 C19 60, 29 37, 40 9 C51 37, 61 60, 67 70 Q40 80 13 70 Z"
+        fill="url(#spikeGrad)" stroke="#1b0714" stroke-width="5.2" stroke-linejoin="round"/>
+
+  <!-- Concave plasma-membrane uptake pocket cup at base -->
+  <path d="M11 66 C23 76, 57 76, 69 66 C69 73, 62 78, 40 78 C18 78, 11 73, 11 66 Z"
+        fill="url(#cupGrad)" stroke="#1b0714" stroke-width="4" stroke-linejoin="round"/>
+
+  <!-- Inner glossy hazard facet highlight -->
+  <path d="M36 22 C32 37, 26 53, 21 63 C28 60, 34 45, 38 25 Z"
+        fill="#fef9c3" fill-opacity="0.72"/>
+
+  <!-- Glowing warning tip dot -->
+  <circle cx="40" cy="14" r="3.6" fill="#fffbeb"/>
+</svg>

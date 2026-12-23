@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" width="80" height="80">
+  <defs>
+    <radialGradient id="bubbleGrad" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.92"/>
+      <stop offset="48%" stop-color="#22d3ee" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#0369a1" stop-opacity="0.88"/>
+    </radialGradient>
+  </defs>
+  <circle cx="40" cy="40" r="34" fill="#22d3ee" fill-opacity="0.22"/>
+  <circle cx="40" cy="40" r="26" fill="url(#bubbleGrad)" stroke="#160919" stroke-width="5"/>
+  <circle cx="40" cy="40" r="15" fill="none" stroke="#e0f2fe" stroke-width="3.5" stroke-dasharray="14 8"/>
+  <ellipse cx="30" cy="28" rx="8" ry="4.2" transform="rotate(-32 30 28)" fill="#ffffff" fill-opacity="0.88"/>
+  <circle cx="24" cy="39" r="2.6" fill="#ffffff" fill-opacity="0.72"/>
+</svg>

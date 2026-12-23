@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 96" width="256" height="96">
+  <defs>
+    <linearGradient id="muscleBase" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#e8797a"/>
+      <stop offset="16%" stop-color="#c9566e"/>
+      <stop offset="52%" stop-color="#9e3958"/>
+      <stop offset="86%" stop-color="#6e2444"/>
+      <stop offset="100%" stop-color="#4e1834"/>
+    </linearGradient>
+    <linearGradient id="topRim" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fecdd3" stop-opacity="0.82"/>
+      <stop offset="100%" stop-color="#fb7185" stop-opacity="0.1"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Base myocyte tissue fill -->
+  <rect x="0" y="0" width="256" height="96" fill="url(#muscleBase)"/>
+
+  <!-- Horizontal myofibril fiber bundles -->
+  <g fill-opacity="0.22">
+    <rect x="0" y="8" width="256" height="14" fill="#fda4af"/>
+    <rect x="0" y="30" width="256" height="15" fill="#fb7185"/>
+    <rect x="0" y="54" width="256" height="15" fill="#be123c"/>
+    <rect x="0" y="76" width="256" height="12" fill="#4c0519"/>
+  </g>
+
+  <!-- Sarcomere dark cross-striations (seamless tiling every 32px) -->
+  <g fill="#42122b" fill-opacity="0.46">
+    <rect x="6" y="4" width="7" height="88" rx="3"/>
+    <rect x="38" y="4" width="7" height="88" rx="3"/>
+    <rect x="70" y="4" width="7" height="88" rx="3"/>
+    <rect x="102" y="4" width="7" height="88" rx="3"/>
+    <rect x="134" y="4" width="7" height="88" rx="3"/>
+    <rect x="166" y="4" width="7" height="88" rx="3"/>
+    <rect x="198" y="4" width="7" height="88" rx="3"/>
+    <rect x="230" y="4" width="7" height="88" rx="3"/>
+  </g>
+
+  <!-- Crisp thin lighter Z-disc lines -->
+  <g stroke="#fda4af" stroke-opacity="0.24" stroke-width="1.5">
+    <line x1="22" y1="4" x2="22" y2="92"/>
+    <line x1="54" y1="4" x2="54" y2="92"/>
+    <line x1="86" y1="4" x2="86" y2="92"/>
+    <line x1="118" y1="4" x2="118" y2="92"/>
+    <line x1="150" y1="4" x2="150" y2="92"/>
+    <line x1="182" y1="4" x2="182" y2="92"/>
+    <line x1="214" y1="4" x2="214" y2="92"/>
+    <line x1="246" y1="4" x2="246" y2="92"/>
+  </g>
+
+  <!-- Tucked oval skeletal muscle nuclei near membrane edges -->
+  <g stroke="#2a0d26" stroke-width="2.2">
+    <ellipse cx="44" cy="18" rx="13" ry="5.5" fill="#7e22ce" fill-opacity="0.82"/>
+    <ellipse cx="41" cy="16.5" rx="4.5" ry="1.8" fill="#e9d5ff" fill-opacity="0.72" stroke="none"/>
+
+    <ellipse cx="148" cy="77" rx="14" ry="5.5" fill="#6b21a8" fill-opacity="0.85"/>
+    <ellipse cx="145" cy="75.5" rx="5" ry="1.8" fill="#d8b4fe" fill-opacity="0.65" stroke="none"/>
+
+    <ellipse cx="212" cy="19" rx="11" ry="4.8" fill="#7e22ce" fill-opacity="0.78"/>
+    <ellipse cx="209" cy="17.8" rx="4" ry="1.6" fill="#e9d5ff" fill-opacity="0.65" stroke="none"/>
+  </g>
+
+  <!-- Soft glossy top membrane highlight -->
+  <rect x="0" y="2" width="256" height="8" fill="url(#topRim)"/>
+
+  <!-- Thick rounded cartoon cell-membrane border top -->
+  <line x1="0" y1="2.5" x2="256" y2="2.5" stroke="#1b0a1c" stroke-width="4.5"/>
+  <line x1="0" y1="6.5" x2="256" y2="6.5" stroke="#fecdd3" stroke-opacity="0.6" stroke-width="1.6"/>
+</svg>

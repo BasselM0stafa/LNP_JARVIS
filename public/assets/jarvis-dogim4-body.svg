@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <defs>
+    <radialGradient id="dogShell" cx="34%" cy="28%" r="74%">
+      <stop offset="0%" stop-color="#fed7aa"/>
+      <stop offset="35%" stop-color="#fb923c"/>
+      <stop offset="72%" stop-color="#ea580c"/>
+      <stop offset="100%" stop-color="#7c2d12"/>
+    </radialGradient>
+    <radialGradient id="dogCore" cx="45%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#3b1210"/>
+      <stop offset="100%" stop-color="#1c080a"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Positive ionic charge tufts around outer rim -->
+  <g fill="#ffedd5" stroke="#180814" stroke-width="3.5" stroke-linejoin="round">
+    <circle cx="34" cy="9" r="6"/>
+    <circle cx="86" cy="9" r="6"/>
+    <circle cx="111" cy="34" r="6"/>
+    <circle cx="111" cy="86" r="6"/>
+    <circle cx="86" cy="111" r="6"/>
+    <circle cx="34" cy="111" r="6"/>
+    <circle cx="9" cy="86" r="6"/>
+    <circle cx="9" cy="34" r="6"/>
+  </g>
+
+  <!-- Main fiery coral-orange rounded cube shell -->
+  <rect x="11" y="11" width="98" height="98" rx="25" fill="url(#dogShell)" stroke="#180814" stroke-width="6.5" stroke-linejoin="round"/>
+
+  <!-- Subtle glowing '+' ionic markers on corners -->
+  <g stroke="#7c2d12" stroke-width="2.6" stroke-linecap="round">
+    <path d="M31 9 L37 9 M34 6 L34 12"/>
+    <path d="M83 9 L89 9 M86 6 L86 12"/>
+    <path d="M108 34 L114 34 M111 31 L111 37"/>
+    <path d="M108 86 L114 86 M111 83 L111 89"/>
+  </g>
+
+  <!-- Dark warm core -->
+  <rect x="24" y="24" width="72" height="72" rx="18" fill="url(#dogCore)" stroke="#c2410c" stroke-width="3.2"/>
+
+  <!-- Glowing fiery mRNA strand inside -->
+  <path d="M33 76 C40 60, 48 86, 56 71 C64 56, 72 86, 80 71 C84 63, 87 68, 89 65"
+        fill="none" stroke="#f97316" stroke-width="7" stroke-linecap="round" stroke-opacity="0.38"/>
+  <path d="M33 76 C40 60, 48 86, 56 71 C64 56, 72 86, 80 71 C84 63, 87 68, 89 65"
+        fill="none" stroke="#fed7aa" stroke-width="3.3" stroke-linecap="round"/>
+
+  <!-- Cel-shaded glossy highlight -->
+  <ellipse cx="39" cy="25" rx="9" ry="4.5" transform="rotate(-18 39 25)" fill="#ffffff" fill-opacity="0.68"/>
+  <circle cx="28" cy="36" r="2.8" fill="#fff7ed" fill-opacity="0.56"/>
+</svg>

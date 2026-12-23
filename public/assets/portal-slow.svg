@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 140" width="80" height="140">
+  <defs>
+    <radialGradient id="slowBg" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#cbd5e1" stop-opacity="0.45"/>
+      <stop offset="65%" stop-color="#64748b" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#1e293b" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <ellipse cx="40" cy="70" rx="35" ry="63" fill="url(#slowBg)"/>
+  <ellipse cx="40" cy="70" rx="25" ry="54" fill="none" stroke="#180a1c" stroke-width="11"/>
+  <ellipse cx="40" cy="70" rx="25" ry="54" fill="none" stroke="#94a3b8" stroke-width="6"/>
+  <ellipse cx="40" cy="70" rx="19" ry="45" fill="none" stroke="#e2e8f0" stroke-width="2.6" stroke-dasharray="18 10"/>
+  <!-- '<' chevron -->
+  <path d="M48 50 L28 70 L48 90" fill="none" stroke="#180a1c" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M48 50 L28 70 L48 90" fill="none" stroke="#f8fafc" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

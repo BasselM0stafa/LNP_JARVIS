@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <defs>
+    <radialGradient id="mc3Shell" cx="34%" cy="28%" r="72%">
+      <stop offset="0%" stop-color="#a5f3fc"/>
+      <stop offset="38%" stop-color="#22d3ee"/>
+      <stop offset="78%" stop-color="#0e7490"/>
+      <stop offset="100%" stop-color="#083344"/>
+    </radialGradient>
+    <radialGradient id="mc3Core" cx="45%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#0f2f45"/>
+      <stop offset="100%" stop-color="#061826"/>
+    </radialGradient>
+    <linearGradient id="mc3Gloss" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.72"/>
+      <stop offset="60%" stop-color="#cffafe" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Soft outer phospholipid shell -->
+  <rect x="8" y="8" width="104" height="104" rx="28" fill="url(#mc3Shell)" stroke="#140a1d" stroke-width="6.5" stroke-linejoin="round"/>
+
+  <!-- Subtle lipid bead bumps along inner rim -->
+  <g fill="#67e8f9" fill-opacity="0.52">
+    <circle cx="32" cy="17" r="4"/>
+    <circle cx="60" cy="15" r="4"/>
+    <circle cx="88" cy="17" r="4"/>
+    <circle cx="103" cy="34" r="4"/>
+    <circle cx="104" cy="60" r="4"/>
+    <circle cx="103" cy="86" r="4"/>
+    <circle cx="88" cy="103" r="4"/>
+    <circle cx="60" cy="105" r="4"/>
+    <circle cx="32" cy="103" r="4"/>
+    <circle cx="17" cy="86" r="4"/>
+    <circle cx="16" cy="60" r="4"/>
+    <circle cx="17" cy="34" r="4"/>
+  </g>
+
+  <!-- Dark translucent aqueous lumen core -->
+  <rect x="22" y="22" width="76" height="76" rx="20" fill="url(#mc3Core)" stroke="#0e7490" stroke-width="3.5"/>
+
+  <!-- Glowing coiled mRNA payload squiggle inside -->
+  <path d="M32 75 C38 61, 46 86, 54 71 C62 56, 70 86, 78 72 C84 62, 87 68, 90 64"
+        fill="none" stroke="#22d3ee" stroke-width="7" stroke-linecap="round" stroke-opacity="0.35"/>
+  <path d="M32 75 C38 61, 46 86, 54 71 C62 56, 70 86, 78 72 C84 62, 87 68, 90 64"
+        fill="none" stroke="#a5f3fc" stroke-width="3.4" stroke-linecap="round"/>
+
+  <!-- Inner soft rim shadow on bottom right -->
+  <path d="M98 62 C98 86, 86 98, 62 98" fill="none" stroke="#083344" stroke-width="5" stroke-linecap="round" stroke-opacity="0.48"/>
+
+  <!-- Glossy top-left cel-shaded specular shine -->
+  <path d="M26 30 C28 19, 44 15, 62 16 C50 22, 37 30, 31 44 C26 42, 25 36, 26 30 Z"
+        fill="url(#mc3Gloss)"/>
+  <ellipse cx="38" cy="24" rx="9" ry="4.5" transform="rotate(-18 38 24)" fill="#ffffff" fill-opacity="0.72"/>
+  <circle cx="26" cy="36" r="2.8" fill="#ffffff" fill-opacity="0.58"/>
+</svg>
