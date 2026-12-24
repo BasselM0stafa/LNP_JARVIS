@@ -4,6 +4,7 @@ A fast-paced, Geometry Dash-style side-scrolling browser game built with React, 
 
 ## Run Locally
 
+
 ```bash
 npm install
 npm run dev
